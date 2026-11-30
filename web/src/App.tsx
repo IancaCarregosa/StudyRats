@@ -10,6 +10,8 @@ import RankingPage from '@/pages/RankingPage'
 import ProfilePage from '@/pages/ProfilePage'
 import NotificationsPage from '@/pages/NotificationsPage'
 import BottomNav, { type NavId } from '@/components/BottomNav'
+import PwaUpdatePrompt from '@/components/PwaUpdatePrompt'
+import OfflineBanner from '@/components/OfflineBanner'
 
 type View = NavId | 'new' | 'notifications' | 'group'
 
@@ -127,9 +129,18 @@ function Shell({ userId }: { userId: string }) {
 export default function App() {
   const { session, loading } = useSession()
 
-  if (loading) {
-    return <div className="flex min-h-screen items-center justify-center">Carregando...</div>
-  }
+  return (
+    <>
+      <PwaUpdatePrompt />
+      <OfflineBanner />
 
-  return session ? <Shell userId={session.user.id} /> : <AuthPage />
+      {loading ? (
+        <div className="flex min-h-screen items-center justify-center">Carregando...</div>
+      ) : session ? (
+        <Shell userId={session.user.id} />
+      ) : (
+        <AuthPage />
+      )}
+    </>
+  )
 }

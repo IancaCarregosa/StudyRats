@@ -16,6 +16,10 @@ function applyMode(mode: ThemeMode) {
     mode === 'dark' ||
     (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.classList.toggle('dark', dark)
+  // cor da barra de status do celular (instalado como app)
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', dark ? '#171222' : '#F8F6FC')
 }
 
 export function setMode(mode: ThemeMode) {

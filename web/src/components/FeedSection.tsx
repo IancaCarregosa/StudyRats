@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import FeedCard, { type FeedItem } from '@/components/FeedCard'
-import type { CommentItem } from '@/components/Comments'
+import { enrichFeed } from '@/lib/feed'
 import { Button } from '@/components/ui/button'
 
 const PAGE_SIZE = 10
@@ -53,34 +53,8 @@ export default function FeedSection({ userId }: { userId: string }) {
     if (error) throw new Error(error.message)
     const page = (data ?? []) as unknown as FeedItem[]
 
-    if (page.length > 0) {
-      // último comentário de cada registro (para a prévia do card)
-      const { data: cs } = await supabase
-        .from('comments')
-        .select('id, study_log_id, body, created_at, user_id, profiles(display_name, avatar_url)')
-        .in('study_log_id', page.map((i) => i.id))
-        .order('created_at', { ascending: false })
-        .limit(200)
-
-      const lastBy: Record<string, CommentItem> = {}
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(cs ?? []).forEach((c: any) => {
-        if (!lastBy[c.study_log_id]) lastBy[c.study_log_id] = c as CommentItem
-      })
-      page.forEach((i) => {
-        i.last_comment = lastBy[i.id] ?? null
-      })
-
-      const keys = page.flatMap((i) => [i.front_photo_key, i.back_photo_key])
-      const { data: signed } = await supabase.storage
-        .from('study-photos')
-        .createSignedUrls(keys, 3600)
-      const map: Record<string, string> = {}
-      signed?.forEach((s) => {
-        if (s.path && s.signedUrl) map[s.path] = s.signedUrl
-      })
-      setUrls((cur) => ({ ...cur, ...map }))
-    }
+    const map = await enrichFeed(page)
+    setUrls((cur) => ({ ...cur, ...map }))
     return page
   }
 

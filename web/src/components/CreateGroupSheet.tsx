@@ -18,6 +18,7 @@ export default function CreateGroupSheet({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
   const [topics, setTopics] = useState('')
   const [password, setPassword] = useState('')
   const [banner, setBanner] = useState<Blob | null>(null)
@@ -59,6 +60,7 @@ export default function CreateGroupSheet({
       p_name: name,
       p_password: password || null,
       p_topics: topicList.length > 0 ? topicList : null,
+      p_description: description.trim() || null,
     })
 
     if (error || !data || data.length === 0) {
@@ -141,6 +143,17 @@ export default function CreateGroupSheet({
             minLength={2}
             maxLength={40}
             placeholder="Ex.: Rumo à aprovação"
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="group-description">Descrição (opcional)</Label>
+          <Input
+            id="group-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={80}
+            placeholder="Ex.: Um grupo pequeno. Grandes objetivos."
           />
         </div>
 

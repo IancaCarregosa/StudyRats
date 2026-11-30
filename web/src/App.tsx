@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useSession } from '@/hooks/useSession'
 import AuthPage from '@/pages/AuthPage'
@@ -13,10 +12,6 @@ import NotificationsPage from '@/pages/NotificationsPage'
 import BottomNav, { type NavId } from '@/components/BottomNav'
 
 type View = NavId | 'new' | 'notifications' | 'group'
-
-const TITLES: Partial<Record<View, string>> = {
-  ranking: 'Ranking',
-}
 
 function Shell({ userId }: { userId: string }) {
   const [view, setView] = useState<View>('home')
@@ -62,10 +57,11 @@ function Shell({ userId }: { userId: string }) {
 
   const activeNav: NavId =
     view === 'new' || view === 'notifications' ? 'home' : view === 'group' ? 'groups' : view
-  const title = TITLES[view]
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-md pb-36">
+    <div
+      className={`mx-auto min-h-screen w-full max-w-md ${view === 'new' ? 'pb-32' : 'pb-36'}`}
+    >
       {view === 'home' && (
         <HomePage
           userId={userId}
@@ -85,23 +81,13 @@ function Shell({ userId }: { userId: string }) {
       )}
 
       {view === 'new' && (
-        <>
-          <header className="flex items-center justify-between px-6 pt-6">
-            <h1 className="text-2xl font-bold">Novo registro</h1>
-            <button
-              type="button"
-              onClick={() => setView('home')}
-              aria-label="Fechar"
-              className="flex size-11 items-center justify-center rounded-full border bg-card"
-            >
-              <X className="size-5" />
-            </button>
-          </header>
-          <StudyPage userId={userId} onPublished={() => setView('home')} />
-        </>
+        <StudyPage
+          userId={userId}
+          onClose={() => setView('home')}
+          onPublished={() => setView('home')}
+        />
       )}
 
-      {title && <h1 className="px-4 pt-6 text-2xl font-bold">{title}</h1>}
       {view === 'groups' && (
         <GroupsPage
           userId={userId}

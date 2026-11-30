@@ -1,90 +1,96 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ChevronLeft, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { TAGS, tagLabel } from '@/lib/tags'
-import { formatDuration } from '@/lib/time'
-import CameraCapture from '@/components/CameraCapture'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { TAGS } from '@/lib/tags'
+import DetailsStep from '@/components/study/DetailsStep'
+import PhotosStep from '@/components/study/PhotosStep'
+import ReviewStep, { type StudyGroup } from '@/components/study/ReviewStep'
+import SuccessStep from '@/components/study/SuccessStep'
 
-type Step = 'details' | 'front' | 'back' | 'review'
-type Group = { id: string; name: string }
+type Step = 'details' | 'photos' | 'review' | 'done'
 
-const MAX_MINUTES = 720 // 12 horas, mesmo limite do banco
+const STEPS: Record<Exclude<Step, 'done'>, { index: number; title: string }> = {
+  details: { index: 1, title: 'O que você estudou?' },
+  photos: { index: 2, title: 'Hora da foto' },
+  review: { index: 3, title: 'Revise e publique' },
+}
 
 export default function StudyPage({
   userId,
+  onClose,
   onPublished,
 }: {
   userId: string
-  onPublished?: () => void
+  onClose: () => void
+  onPublished: () => void
 }) {
   const [step, setStep] = useState<Step>('details')
 
-  // dados do registro
+  // o id do registro é criado antes, para montar o caminho das fotos
   const [logId, setLogId] = useState(() => crypto.randomUUID())
   const [title, setTitle] = useState('')
   const [tag, setTag] = useState<string>(TAGS[0].value)
-  const [hours, setHours] = useState('0')
-  const [minutes, setMinutes] = useState('30')
+  const [minutes, setMinutes] = useState(30)
   const [front, setFront] = useState<Blob | null>(null)
   const [back, setBack] = useState<Blob | null>(null)
 
-  // grupos
-  const [groups, setGroups] = useState<Group[]>([])
+  const [profile, setProfile] = useState<{ name: string; avatar: string | null }>({
+    name: '',
+    avatar: null,
+  })
+  const [groups, setGroups] = useState<StudyGroup[] | null>(null)
   const [selected, setSelected] = useState<string[]>([])
 
-  // estado da tela
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [doneMsg, setDoneMsg] = useState<string | null>(null)
+  const [savedMinutes, setSavedMinutes] = useState(0)
 
-  const totalMinutes = (parseInt(hours, 10) || 0) * 60 + (parseInt(minutes, 10) || 0)
-
-  const frontUrl = useMemo(() => (front ? URL.createObjectURL(front) : null), [front])
-  const backUrl = useMemo(() => (back ? URL.createObjectURL(back) : null), [back])
-  useEffect(() => () => { if (frontUrl) URL.revokeObjectURL(frontUrl) }, [frontUrl])
-  useEffect(() => () => { if (backUrl) URL.revokeObjectURL(backUrl) }, [backUrl])
-
-  // carrega os grupos do usuário (todos começam marcados)
+  // dados para a prévia (seu nome e foto) e para a lista de grupos (todos já marcados)
   useEffect(() => {
     supabase
+      .from('profiles')
+      .select('display_name, avatar_url')
+      .eq('id', userId)
+      .single()
+      .then(({ data }) => {
+        if (data) setProfile({ name: data.display_name, avatar: data.avatar_url })
+      })
+
+    supabase
       .from('group_members')
-      .select('group:groups(id, name)')
+      .select('group:groups(id, name, banner_path)')
       .eq('user_id', userId)
       .then(({ data }) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const list = (data ?? []).map((r: any) => r.group).filter(Boolean) as Group[]
+        const list = (data ?? []).map((r: any) => r.group).filter(Boolean) as StudyGroup[]
         setGroups(list)
         setSelected(list.map((g) => g.id))
       })
   }, [userId])
 
-  function toggle(id: string) {
+  function toggleGroup(id: string) {
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
-  }
-
-  function handleDetails(e: React.FormEvent) {
-    e.preventDefault()
-    if (totalMinutes < 1 || totalMinutes > MAX_MINUTES) {
-      return setError('Informe uma duração entre 1 minuto e 12 horas.')
-    }
-    setError(null)
-    setDoneMsg(null)
-    setStep('front')
   }
 
   function resetAll() {
     setLogId(crypto.randomUUID())
     setTitle('')
     setTag(TAGS[0].value)
-    setHours('0')
-    setMinutes('30')
+    setMinutes(30)
     setFront(null)
     setBack(null)
     setError(null)
     setStep('details')
+  }
+
+  function handleBack() {
+    if (step === 'photos') return setStep('details')
+    if (step === 'review') return setStep('photos')
+    if (step === 'done') return onPublished()
+
+    // primeiro passo: sair da tela
+    if ((title.trim() || front || back) && !window.confirm('Descartar este registro?')) return
+    onClose()
   }
 
   async function publish() {
@@ -113,7 +119,7 @@ export default function StudyPage({
       p_id: logId,
       p_title: title,
       p_tag: tag,
-      p_duration_minutes: totalMinutes,
+      p_duration_minutes: minutes,
       p_front_key: frontKey,
       p_back_key: backKey,
       p_group_ids: selected,
@@ -122,177 +128,96 @@ export default function StudyPage({
     setBusy(false)
     if (error) return setError(error.message)
 
-    const saved = formatDuration(totalMinutes)
-    resetAll()
-    setDoneMsg(`Registro publicado: ${saved} de estudo.`)
-    onPublished?.()
+    setSavedMinutes(minutes)
+    setStep('done')
   }
 
+  const meta = step === 'done' ? null : STEPS[step]
+
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-4">
-      {doneMsg && <div className="rounded-lg border p-3 text-sm">{doneMsg}</div>}
+    <div>
+      {/* cabeçalho */}
+      <header className="flex items-start gap-3 px-6 pt-6">
+        <button
+          type="button"
+          onClick={handleBack}
+          aria-label={step === 'details' || step === 'done' ? 'Fechar' : 'Voltar'}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border bg-card"
+        >
+          {step === 'details' || step === 'done' ? (
+            <X className="size-5" />
+          ) : (
+            <ChevronLeft className="size-5" />
+          )}
+        </button>
 
-      {/* PASSO 1: detalhes */}
-      {step === 'details' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Registrar estudo</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleDetails} className="flex flex-col gap-3">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="title">O que você estudou?</Label>
-                <Input
-                  id="title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ex.: Inglês, capítulo 4"
-                  required
-                  minLength={2}
-                  maxLength={80}
-                />
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="tag">Categoria</Label>
-                <select
-                  id="tag"
-                  value={tag}
-                  onChange={(e) => setTag(e.target.value)}
-                  className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
-                >
-                  {TAGS.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <Label>Quanto tempo?</Label>
-                <p className="text-xs text-muted-foreground">
-                  Registros de 30 min ou mais contam para a sua sequência.
-                </p>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={12}
-                    value={hours}
-                    onChange={(e) => setHours(e.target.value)}
-                    aria-label="Horas"
-                  />
-                  <span className="text-sm">h</span>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={59}
-                    value={minutes}
-                    onChange={(e) => setMinutes(e.target.value)}
-                    aria-label="Minutos"
-                  />
-                  <span className="text-sm">min</span>
-                </div>
-              </div>
-
-              {error && <p className="text-sm text-red-500">{error}</p>}
-              <Button type="submit">Continuar para as fotos</Button>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* PASSO 2: foto frontal */}
-      {step === 'front' && (
-        <div className="flex flex-col gap-3">
-          <CameraCapture
-            facing="user"
-            label="Foto 1 de 2: você (câmera frontal)"
-            onCapture={(b) => {
-              setFront(b)
-              setStep('back')
-            }}
-          />
-          <Button variant="ghost" onClick={() => setStep('details')}>
-            Voltar
-          </Button>
-        </div>
-      )}
-
-      {/* PASSO 3: foto traseira */}
-      {step === 'back' && (
-        <div className="flex flex-col gap-3">
-          <CameraCapture
-            facing="environment"
-            label="Foto 2 de 2: o ambiente (câmera traseira)"
-            onCapture={(b) => {
-              setBack(b)
-              setStep('review')
-            }}
-          />
-          <Button variant="ghost" onClick={() => setStep('front')}>
-            Refazer foto anterior
-          </Button>
-        </div>
-      )}
-
-      {/* PASSO 4: revisar e publicar */}
-      {step === 'review' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Revisar e publicar</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {title} · {tagLabel(tag)} · {formatDuration(totalMinutes)}
+        {meta && (
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              Novo registro · Passo {meta.index} de 3
             </p>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-2">
-              {frontUrl && (
-                <img src={frontUrl} alt="Foto frontal" className="aspect-[3/4] w-full rounded-lg object-cover" />
-              )}
-              {backUrl && (
-                <img src={backUrl} alt="Foto traseira" className="aspect-[3/4] w-full rounded-lg object-cover" />
-              )}
-            </div>
+            <h1 className="text-2xl font-bold leading-tight">{meta.title}</h1>
+          </div>
+        )}
+      </header>
 
-            <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium">Publicar nos grupos:</p>
-              {groups.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Você não está em nenhum grupo. O registro conta só para você.
-                </p>
-              ) : (
-                groups.map((g) => (
-                  <label key={g.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(g.id)}
-                      onChange={() => toggle(g.id)}
-                    />
-                    {g.name}
-                  </label>
-                ))
-              )}
-            </div>
+      {/* progresso */}
+      {meta && (
+        <div className="mt-4 flex gap-2 px-6" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={meta.index}>
+          {[1, 2, 3].map((n) => (
+            <span
+              key={n}
+              className={`h-1.5 flex-1 rounded-full transition-colors ${
+                n <= meta.index ? 'bg-primary' : 'bg-border'
+              }`}
+            />
+          ))}
+        </div>
+      )}
 
-            {error && <p className="text-sm text-red-500">{error}</p>}
+      {step === 'details' && (
+        <DetailsStep
+          title={title}
+          onTitle={setTitle}
+          tag={tag}
+          onTag={setTag}
+          minutes={minutes}
+          onMinutes={setMinutes}
+          onContinue={() => setStep('photos')}
+        />
+      )}
 
-            <div className="flex gap-2">
-              <Button onClick={publish} disabled={busy}>
-                {busy ? 'Enviando...' : 'Publicar'}
-              </Button>
-              <Button variant="ghost" onClick={() => setStep('front')} disabled={busy}>
-                Refazer fotos
-              </Button>
-              <Button variant="ghost" onClick={() => setStep('details')} disabled={busy}>
-                Editar dados
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      {step === 'photos' && (
+        <PhotosStep
+          front={front}
+          back={back}
+          onFront={setFront}
+          onBack={setBack}
+          onContinue={() => setStep('review')}
+        />
+      )}
+
+      {step === 'review' && (
+        <ReviewStep
+          profile={profile}
+          title={title.trim()}
+          tag={tag}
+          minutes={minutes}
+          front={front}
+          back={back}
+          groups={groups}
+          selected={selected}
+          onToggle={toggleGroup}
+          onEditPhotos={() => setStep('photos')}
+          onEditDetails={() => setStep('details')}
+          onPublish={publish}
+          busy={busy}
+          error={error}
+        />
+      )}
+
+      {step === 'done' && (
+        <SuccessStep minutes={savedMinutes} onHome={onPublished} onAnother={resetAll} />
       )}
     </div>
   )

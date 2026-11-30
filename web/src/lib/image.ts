@@ -51,3 +51,24 @@ export async function bannerBlob(file: File, width = 1200, ratio = 3): Promise<B
     )
   })
 }
+
+// Reduz uma foto (por exemplo, a que veio da câmera do aparelho) para no máximo
+// 1280 px no lado maior e converte para JPEG.
+export async function photoBlob(file: File, max = 1280): Promise<Blob> {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
+
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Falha ao processar a imagem'))),
+      'image/jpeg',
+      0.8
+    )
+  })
+}

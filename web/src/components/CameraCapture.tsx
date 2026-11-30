@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
+import { Camera } from 'lucide-react'
+import { photoBlob } from '@/lib/image'
 import { Button } from '@/components/ui/button'
 
 type Props = {
   facing: 'user' | 'environment'
-  label: string
   onCapture: (blob: Blob) => void
 }
 
 const MAX_SIZE = 1280 // lado maior da imagem final, em pixels
 
 // Abre UMA câmera por vez (no iOS não dá para abrir duas ao mesmo tempo).
-// O componente que usa este decide a ordem: frente -> verso.
-export default function CameraCapture({ facing, label, onCapture }: Props) {
+// Quem usa decide a ordem: frente, depois verso. Use key={facing} para trocar de câmera.
+export default function CameraCapture({ facing, onCapture }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stream: MediaStream | null = null
@@ -51,7 +54,7 @@ export default function CameraCapture({ facing, label, onCapture }: Props) {
       cancelled = true
       stream?.getTracks().forEach((t) => t.stop())
     }
-  }, [facing])
+  }, [facing, attempt])
 
   function capture() {
     const video = videoRef.current
@@ -73,27 +76,62 @@ export default function CameraCapture({ facing, label, onCapture }: Props) {
     )
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium">{label}</p>
+  // saída alternativa: abre o app de câmera do aparelho
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      onCapture(await photoBlob(file, MAX_SIZE))
+    } catch {
+      setError('Não foi possível ler essa foto. Tente de novo.')
+    }
+  }
 
+  return (
+    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl bg-black">
       {error ? (
-        <p className="rounded-lg border p-4 text-sm text-red-500">{error}</p>
+        <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center text-white">
+          <Camera className="size-10 opacity-70" />
+          <p className="text-sm">{error}</p>
+          <div className="flex w-full flex-col gap-2">
+            <Button onClick={() => setAttempt((a) => a + 1)}>Tentar de novo</Button>
+            <Button variant="outline" onClick={() => fileRef.current?.click()}>
+              Usar a câmera do aparelho
+            </Button>
+          </div>
+        </div>
       ) : (
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          autoPlay
-          className={`aspect-[3/4] w-full rounded-lg bg-black object-cover ${
-            facing === 'user' ? '-scale-x-100' : ''
-          }`}
-        />
+        <>
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            autoPlay
+            className={`h-full w-full object-cover ${facing === 'user' ? '-scale-x-100' : ''}`}
+          />
+          <div className="absolute inset-x-0 bottom-5 flex justify-center">
+            <button
+              type="button"
+              onClick={capture}
+              disabled={!ready}
+              aria-label="Tirar foto"
+              className="flex size-[72px] items-center justify-center rounded-full border-4 border-white bg-white/20 transition-opacity disabled:opacity-40"
+            >
+              <span className="size-14 rounded-full bg-white" />
+            </button>
+          </div>
+        </>
       )}
 
-      <Button onClick={capture} disabled={!ready || !!error}>
-        Capturar foto
-      </Button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        capture={facing}
+        className="hidden"
+        onChange={handleFile}
+      />
     </div>
   )
 }

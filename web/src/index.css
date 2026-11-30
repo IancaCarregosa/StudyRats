@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/rubik";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -29,6 +30,9 @@
   --border: #E4DDED;
   --input: #E4DDED;
   --ring: var(--primary);
+
+  /* topo das telas de entrada (fica roxo nos dois temas) */
+  --hero: #7546F6;
 
   /* cor secundária da marca (rosa) */
   --brand: #FF87B8;
@@ -68,6 +72,7 @@
 
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-auth: "Rubik Variable", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -93,6 +98,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  --color-hero: var(--hero);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-success: var(--success);

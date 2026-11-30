@@ -1,0 +1,12 @@
+# O service worker e o manifesto NUNCA podem ficar presos em cache,
+# senão o app não percebe quando você publica uma versão nova.
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+
+# Arquivos com hash no nome (js, css, fontes) podem ser guardados por 1 ano.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

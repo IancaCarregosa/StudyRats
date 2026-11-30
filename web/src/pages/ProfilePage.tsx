@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Camera,
   Check,
   ChevronRight,
   Clock,
+  Download,
   FileText,
   Flame,
   History,
@@ -18,12 +19,16 @@ import { supabase } from '@/lib/supabase'
 import { currentWeekRange, formatDuration, formatHM } from '@/lib/time'
 import { squareAvatarBlob } from '@/lib/image'
 import { getStoredMode, setMode, type ThemeMode } from '@/lib/theme'
+import { useInstall } from '@/lib/install'
 import Avatar from '@/components/Avatar'
 import Sheet from '@/components/Sheet'
-import RhythmChart, { type Daily } from '@/components/RhythmChart'
+import type { Daily } from '@/components/RhythmChart'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+
+// o gráfico (biblioteca recharts) fica em um arquivo separado, carregado só no Perfil
+const RhythmChart = lazy(() => import('@/components/RhythmChart'))
 
 type Stats = {
   total_minutes: number
@@ -35,7 +40,7 @@ type Stats = {
   goal_minutes: number | null
 }
 
-type SheetId = 'name' | 'goal' | 'avatar' | 'theme' | null
+type SheetId = 'name' | 'goal' | 'avatar' | 'theme' | 'install' | null
 
 const MAX_FILE_MB = 15
 const MIN_GOAL = 5
@@ -90,6 +95,7 @@ export default function ProfilePage({ userId }: { userId: string }) {
 
   const [sheet, setSheet] = useState<SheetId>(null)
   const [mode, setLocalMode] = useState<ThemeMode>(getStoredMode())
+  const install = useInstall()
 
   // nome
   const [nameDraft, setNameDraft] = useState('')
@@ -389,12 +395,26 @@ export default function ProfilePage({ userId }: { userId: string }) {
       </section>
 
       {/* gráfico */}
-      <RhythmChart data={daily} days={days} onDaysChange={setDays} />
+      <Suspense fallback={<div className="h-80 rounded-2xl border bg-card" />}>
+        <RhythmChart data={daily} days={days} onDaysChange={setDays} />
+      </Suspense>
 
       {/* preferências */}
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">Preferências</h2>
         <div className="divide-y rounded-2xl border bg-card">
+          {install.canInstall && (
+            <button
+              type="button"
+              onClick={() => (install.canPrompt ? install.promptInstall() : setSheet('install'))}
+              className="flex w-full items-center gap-3 p-4 text-left"
+            >
+              <Download className="size-5 text-primary" />
+              <span className="flex-1 font-medium">Instalar o app</span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setSheet('theme')}
@@ -553,6 +573,30 @@ export default function ProfilePage({ userId }: { userId: string }) {
           )}
 
           {avatarError && <p className="text-sm text-red-500">{avatarError}</p>}
+        </div>
+      </Sheet>
+
+      <Sheet open={sheet === 'install'} onClose={() => setSheet(null)} title="Instalar o app">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            No iPhone e no iPad, a instalação é feita pelo Safari:
+          </p>
+          <ol className="flex flex-col gap-3 text-sm">
+            {[
+              'Abra o Study Rats no Safari.',
+              'Toque no botão Compartilhar (o quadrado com uma seta para cima).',
+              'Role a lista e toque em "Adicionar à Tela de Início".',
+              'Confirme em "Adicionar". O app aparece na sua tela inicial.',
+            ].map((text, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  {i + 1}
+                </span>
+                <span className="pt-0.5">{text}</span>
+              </li>
+            ))}
+          </ol>
+          <Button onClick={() => setSheet(null)}>Entendi</Button>
         </div>
       </Sheet>
 

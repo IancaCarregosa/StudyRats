@@ -1,217 +1,160 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ChevronRight, Link2, Plus, Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import Avatar from '@/components/Avatar'
+import NotificationBell from '@/components/NotificationBell'
+import CreateGroupSheet from '@/components/CreateGroupSheet'
+import JoinGroupSheet from '@/components/JoinGroupSheet'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 
-type Group = { id: string; name: string; code: string }
-
-// ---------------------------------------------------------------
-// Criar grupo
-// ---------------------------------------------------------------
-function CreateGroupCard({ onDone }: { onDone: () => void }) {
-  const [name, setName] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
-
-    const { error } = await supabase.rpc('create_group', {
-      p_name: name,
-      p_password: password || null,
-    })
-
-    setLoading(false)
-    if (error) return setError(error.message)
-
-    setName('')
-    setPassword('')
-    onDone()
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Criar grupo</CardTitle>
-        <CardDescription>Você recebe um código para convidar os amigos.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="group-name">Nome do grupo</Label>
-            <Input
-              id="group-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              minLength={2}
-              maxLength={40}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="group-password">Senha (opcional)</Label>
-            <Input
-              id="group-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Deixe vazio para grupo aberto"
-            />
-          </div>
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          <Button type="submit" disabled={loading}>
-            {loading ? 'Criando...' : 'Criar grupo'}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
-  )
+type GroupRow = {
+  id: string
+  name: string
+  banner_path: string | null
+  topics: string[] | null
 }
 
-// ---------------------------------------------------------------
-// Entrar em grupo (2 passos: buscar pelo código -> confirmar/senha)
-// ---------------------------------------------------------------
-function JoinGroupCard({ onDone }: { onDone: () => void }) {
-  const [code, setCode] = useState('')
-  const [preview, setPreview] = useState<{ name: string; requires_password: boolean } | null>(null)
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+type MemberRow = {
+  group_id: string
+  profiles: { display_name: string; avatar_url: string | null } | null
+}
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
+type SheetId = 'create' | 'join' | null
 
-    const { data, error } = await supabase.rpc('get_group_preview', { p_code: code })
+const MAX_AVATARS = 3
 
-    setLoading(false)
-    if (error) return setError(error.message)
-    if (!data || data.length === 0) return setError('Grupo não encontrado.')
-    setPreview(data[0])
-  }
+function bannerUrl(path: string) {
+  return supabase.storage.from('group-banners').getPublicUrl(path).data.publicUrl
+}
 
-  async function handleJoin(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
-
-    const { error } = await supabase.rpc('join_group', {
-      p_code: code,
-      p_password: password || null,
-    })
-
-    setLoading(false)
-    if (error) return setError(error.message)
-
-    reset()
-    onDone()
-  }
-
-  function reset() {
-    setCode('')
-    setPassword('')
-    setPreview(null)
-    setError(null)
-  }
+function GroupCard({
+  group,
+  members,
+  onOpen,
+}: {
+  group: GroupRow
+  members: MemberRow[]
+  onOpen: () => void
+}) {
+  const shown = members.slice(0, MAX_AVATARS)
+  const extra = members.length - shown.length
+  const topics = (group.topics ?? []).join(' • ')
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Entrar em um grupo</CardTitle>
-        <CardDescription>Digite o código que um amigo te passou.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!preview ? (
-          <form onSubmit={handleSearch} className="flex flex-col gap-3">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="join-code">Código</Label>
-              <Input
-                id="join-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="ABC123"
-                maxLength={6}
-                required
-              />
-            </div>
-            {error && <p className="text-sm text-red-500">{error}</p>}
-            <Button type="submit" variant="secondary" disabled={loading}>
-              {loading ? 'Buscando...' : 'Buscar grupo'}
-            </Button>
-          </form>
-        ) : (
-          <form onSubmit={handleJoin} className="flex flex-col gap-3">
-            <p className="text-sm">
-              Grupo encontrado: <strong>{preview.name}</strong>
-            </p>
-            {preview.requires_password && (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="join-password">Senha do grupo</Label>
-                <Input
-                  id="join-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-            {error && <p className="text-sm text-red-500">{error}</p>}
-            <div className="flex gap-2">
-              <Button type="submit" disabled={loading}>
-                {loading ? 'Entrando...' : 'Entrar'}
-              </Button>
-              <Button type="button" variant="ghost" onClick={reset}>
-                Cancelar
-              </Button>
-            </div>
-          </form>
+    <button
+      type="button"
+      onClick={onOpen}
+      className="block w-full overflow-hidden rounded-2xl border bg-card text-left"
+    >
+      {/* capa */}
+      <div className="relative h-32 w-full bg-gradient-to-br from-primary/30 to-brand/30">
+        {group.banner_path && (
+          <img
+            src={bannerUrl(group.banner_path)}
+            alt=""
+            className="h-full w-full object-cover"
+          />
         )}
-      </CardContent>
-    </Card>
+        {topics && (
+          <span className="absolute left-3 top-3 max-w-[80%] truncate rounded-full bg-card/90 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide">
+            {topics}
+          </span>
+        )}
+      </div>
+
+      {/* corpo */}
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="truncate text-xl font-bold">{group.name}</h3>
+            <p className="text-sm text-muted-foreground">
+              {members.length} {members.length === 1 ? 'membro' : 'membros'}
+            </p>
+          </div>
+          <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center -space-x-2">
+            {shown.map((m, i) => (
+              <span key={i} className="rounded-full ring-2 ring-card">
+                <Avatar
+                  path={m.profiles?.avatar_url}
+                  name={m.profiles?.display_name ?? '?'}
+                  size={36}
+                />
+              </span>
+            ))}
+            {extra > 0 && (
+              <span className="flex size-9 items-center justify-center rounded-full bg-chip text-xs font-semibold text-chip-foreground ring-2 ring-card">
+                +{extra}
+              </span>
+            )}
+          </div>
+          <span className="text-sm font-semibold text-primary">Ver grupo</span>
+        </div>
+      </div>
+    </button>
   )
 }
 
-// ---------------------------------------------------------------
-// Página
-// ---------------------------------------------------------------
 export default function GroupsPage({
   userId,
   focus,
+  unread,
+  onOpenNotifications,
+  onOpenGroup,
 }: {
   userId: string
   focus?: 'create' | 'join'
+  unread: number
+  onOpenNotifications: () => void
+  onOpenGroup: (id: string) => void
 }) {
-  const [groups, setGroups] = useState<Group[]>([])
+  const [groups, setGroups] = useState<GroupRow[]>([])
+  const [members, setMembers] = useState<Record<string, MemberRow[]>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState<string | null>(null)
+  const [sheet, setSheet] = useState<SheetId>(focus ?? null)
 
   const load = useCallback(async () => {
+    // 1) meus grupos
     const { data, error } = await supabase
       .from('group_members')
-      .select('joined_at, group:groups(id, name, code)')
+      .select('joined_at, group:groups(id, name, banner_path, topics)')
       .eq('user_id', userId)
       .order('joined_at', { ascending: false })
 
     if (error) {
       setError(error.message)
+      setLoading(false)
+      return
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const list = (data ?? []).map((r: any) => r.group).filter(Boolean) as GroupRow[]
+    setGroups(list)
+
+    // 2) membros de todos esses grupos (para contar e mostrar os avatares)
+    if (list.length > 0) {
+      const { data: ms, error: msError } = await supabase
+        .from('group_members')
+        .select('group_id, profiles(display_name, avatar_url)')
+        .in('group_id', list.map((g) => g.id))
+        .order('joined_at', { ascending: true })
+
+      if (msError) {
+        setError(msError.message)
+      } else {
+        const by: Record<string, MemberRow[]> = {}
+        ;((ms ?? []) as unknown as MemberRow[]).forEach((m) => {
+          ;(by[m.group_id] ??= []).push(m)
+        })
+        setMembers(by)
+        setError(null)
+      }
     } else {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const list = (data ?? []).map((row: any) => row.group).filter(Boolean) as Group[]
-      setGroups(list)
+      setMembers({})
       setError(null)
     }
     setLoading(false)
@@ -221,81 +164,79 @@ export default function GroupsPage({
     load()
   }, [load])
 
-  // vindo da home ("Criar grupo" / "Usar código"): rola até o cartão certo
-  useEffect(() => {
-    if (loading || !focus) return
-    document
-      .getElementById(focus === 'create' ? 'create-group-card' : 'join-group-card')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [loading, focus])
-
-  async function leaveGroup(group: Group) {
-    if (!window.confirm(`Sair do grupo "${group.name}"?`)) return
-
-    const { error } = await supabase
-      .from('group_members')
-      .delete()
-      .eq('group_id', group.id)
-      .eq('user_id', userId)
-
-    if (error) return setError(error.message)
-    load()
-  }
-
-  async function copyCode(code: string) {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(code)
-      setTimeout(() => setCopied(null), 1500)
-    } catch {
-      // sem permissão de clipboard: o código continua visível na tela
-    }
-  }
-
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-4">
-      <h2 className="text-xl font-semibold">Seus grupos ({groups.length}/5)</h2>
+    <div className="flex flex-col gap-6 px-6 pt-6">
+      {/* cabeçalho */}
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            Modo coletivo
+          </p>
+          <h1 className="text-3xl font-bold leading-tight">Seus grupos</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Um pouco de foco. Muita força em grupo.
+          </p>
+        </div>
+        <NotificationBell unread={unread} onClick={onOpenNotifications} />
+      </header>
 
       {error && <p className="text-sm text-red-500">{error}</p>}
 
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Carregando...</p>
-      ) : groups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Você ainda não está em nenhum grupo. Crie um ou entre com um código.
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {groups.map((g) => (
-            <li
-              key={g.id}
-              className="flex items-center justify-between rounded-lg border p-3"
-            >
-              <div>
-                <p className="font-medium">{g.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  Código: <span className="font-mono">{g.code}</span>
-                </p>
-              </div>
-              <div className="flex gap-1">
-                <Button size="sm" variant="outline" onClick={() => copyCode(g.code)}>
-                  {copied === g.code ? 'Copiado!' : 'Copiar código'}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => leaveGroup(g)}>
-                  Sair
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* grupos ativos */}
+      <section className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold">Grupos ativos</h2>
+          <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary px-2 text-xs font-semibold text-primary dark:bg-brand/70 dark:text-brand-foreground">
+            {groups.length}
+          </span>
+        </div>
 
-      <div id="create-group-card">
-        <CreateGroupCard onDone={load} />
-      </div>
-      <div id="join-group-card">
-        <JoinGroupCard onDone={load} />
-      </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Carregando...</p>
+        ) : groups.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Você ainda não está em nenhum grupo. Crie o seu ou entre com um código.
+          </p>
+        ) : (
+          groups.map((g) => (
+            <GroupCard
+              key={g.id}
+              group={g}
+              members={members[g.id] ?? []}
+              onOpen={() => onOpenGroup(g.id)}
+            />
+          ))
+        )}
+      </section>
+
+      {/* criar ou entrar */}
+      <section className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
+        <div className="flex items-center gap-3">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand/20 text-brand">
+            <Users className="size-6" />
+          </span>
+          <div>
+            <p className="font-semibold">Juntos rende mais</p>
+            <p className="text-sm text-muted-foreground">Crie sua turma ou entre com um código.</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Button className="h-11 rounded-xl" onClick={() => setSheet('create')}>
+            <Plus className="size-4" />
+            Criar grupo
+          </Button>
+          <Button variant="outline" className="h-11 rounded-xl" onClick={() => setSheet('join')}>
+            <Link2 className="size-4" />
+            Entrar por código
+          </Button>
+        </div>
+      </section>
+
+      {sheet === 'create' && (
+        <CreateGroupSheet onClose={() => setSheet(null)} onCreated={load} />
+      )}
+      {sheet === 'join' && <JoinGroupSheet onClose={() => setSheet(null)} onJoined={load} />}
     </div>
   )
 }

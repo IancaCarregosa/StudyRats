@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Bell, Link2, Play, Plus, Users } from 'lucide-react'
+import { Link2, Play, Plus, Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { formatDateHeader, formatDuration } from '@/lib/time'
 import Mascot from '@/components/Mascot'
+import NotificationBell from '@/components/NotificationBell'
 import StreakCard, { type WeekDay } from '@/components/StreakCard'
 import FeedSection from '@/components/FeedSection'
 import { Button } from '@/components/ui/button'
@@ -53,23 +54,13 @@ export default function HomePage({
       {/* cabeçalho */}
       <header className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-light uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {formatDateHeader()}
           </p>
-          <h1 className="text-2xl font-bold leading-tight">Oi, que bom te ver!</h1>
+          <h1 className="text-3xl font-bold leading-tight">Oi, que bom te ver!</h1>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenNotifications}
-          aria-label={unread > 0 ? `Notificações (${unread} novas)` : 'Notificações'}
-          className="relative flex size-11 shrink-0 items-center justify-center rounded-full border bg-card"
-        >
-          <Bell className="size-5" />
-          {unread > 0 && (
-            <span className="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-brand ring-2 ring-card" />
-          )}
-        </button>
+        <NotificationBell unread={unread} onClick={onOpenNotifications} />
       </header>
 
       {/* sequência */}
@@ -81,8 +72,8 @@ export default function HomePage({
           <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
             Seu próximo passo
           </p>
-          <h2 className="text-2xl font-bold leading-tight mb-2">
-            Seu progresso começa agora.
+          <h2 className="text-2xl font-bold leading-tight">
+            Um passo hoje, um sonho mais perto.
           </h2>
           <p className="text-sm opacity-90">{goalLine(stats)}</p>
           <button
@@ -94,7 +85,7 @@ export default function HomePage({
             Começar a estudar
           </button>
         </div>
-        <Mascot className="absolute -right-0 top-1/2 h-32 w-auto -translate-y-1/2" />
+        <Mascot className="absolute -right-2 top-1/2 h-32 w-auto -translate-y-1/2" />
       </div>
 
       {/* feed */}
@@ -103,7 +94,7 @@ export default function HomePage({
       {/* grupos */}
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">Modo coletivo</h2>
+          <h2 className="text-xl font-bold">Juntos rende mais</h2>
           <button
             type="button"
             onClick={() => onGoGroups()}
@@ -121,7 +112,7 @@ export default function HomePage({
             <div>
               <p className="font-semibold">Bora estudar em grupo?</p>
               <p className="text-sm text-muted-foreground">
-                Mais desafios, mais evolução.
+                Divida metas. Multiplique a motivação.
               </p>
             </div>
           </div>

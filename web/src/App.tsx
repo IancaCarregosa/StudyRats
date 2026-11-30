@@ -5,16 +5,16 @@ import { useSession } from '@/hooks/useSession'
 import AuthPage from '@/pages/AuthPage'
 import HomePage from '@/pages/HomePage'
 import GroupsPage from '@/pages/GroupsPage'
+import GroupPage from '@/pages/GroupPage'
 import StudyPage from '@/pages/StudyPage'
 import RankingPage from '@/pages/RankingPage'
 import ProfilePage from '@/pages/ProfilePage'
 import NotificationsPage from '@/pages/NotificationsPage'
 import BottomNav, { type NavId } from '@/components/BottomNav'
 
-type View = NavId | 'new' | 'notifications'
+type View = NavId | 'new' | 'notifications' | 'group'
 
 const TITLES: Partial<Record<View, string>> = {
-  groups: 'Grupos',
   ranking: 'Ranking',
 }
 
@@ -22,6 +22,7 @@ function Shell({ userId }: { userId: string }) {
   const [view, setView] = useState<View>('home')
   const [groupsFocus, setGroupsFocus] = useState<'create' | 'join' | undefined>()
   const [unread, setUnread] = useState(0)
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null)
 
   // contador de notificações não lidas (sino da home)
   const refreshUnread = useCallback(async () => {
@@ -59,7 +60,8 @@ function Shell({ userId }: { userId: string }) {
     setView('groups')
   }
 
-  const activeNav: NavId = view === 'new' || view === 'notifications' ? 'home' : view
+  const activeNav: NavId =
+    view === 'new' || view === 'notifications' ? 'home' : view === 'group' ? 'groups' : view
   const title = TITLES[view]
 
   return (
@@ -100,14 +102,35 @@ function Shell({ userId }: { userId: string }) {
       )}
 
       {title && <h1 className="px-4 pt-6 text-2xl font-bold">{title}</h1>}
-      {view === 'groups' && <GroupsPage userId={userId} focus={groupsFocus} />}
+      {view === 'groups' && (
+        <GroupsPage
+          userId={userId}
+          focus={groupsFocus}
+          unread={unread}
+          onOpenNotifications={() => setView('notifications')}
+          onOpenGroup={(id) => {
+            setOpenGroupId(id)
+            setView('group')
+          }}
+        />
+      )}
+      {view === 'group' && openGroupId && (
+        <GroupPage
+          groupId={openGroupId}
+          userId={userId}
+          onBack={() => setView('groups')}
+        />
+      )}
       {view === 'ranking' && <RankingPage userId={userId} />}
       {view === 'profile' && <ProfilePage userId={userId} />}
 
       {view !== 'new' && (
         <BottomNav
           active={activeNav}
-          onChange={(id) => setView(id)}
+          onChange={(id) => {
+            setGroupsFocus(undefined)
+            setView(id)
+          }}
           onNew={() => setView('new')}
         />
       )}

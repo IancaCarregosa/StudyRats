@@ -75,3 +75,34 @@ export function currentWeekRange() {
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
   return formatDateRange(monday, today)
 }
+
+// "42h 30min", "25h 00min", "45min" (formato do ranking)
+export function formatHMin(total: number) {
+  if (total < 60) return `${total}min`
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  return `${h}h ${String(m).padStart(2, '0')}min`
+}
+
+// "16–22 nov. 2026" / "30 out.–5 nov. 2026" (datas "YYYY-MM-DD")
+export function formatPeriodRange(startIso: string, endIso: string) {
+  const start = parseDay(startIso)
+  const end = parseDay(endIso)
+  const mon = (d: Date) => {
+    const m = d.toLocaleDateString('pt-BR', { month: 'short' })
+    return m.endsWith('.') ? m : `${m}.`
+  }
+
+  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
+    return `${start.getDate()}–${end.getDate()} ${mon(end)} ${end.getFullYear()}`
+  }
+  if (start.getFullYear() === end.getFullYear()) {
+    return `${start.getDate()} ${mon(start)}–${end.getDate()} ${mon(end)} ${end.getFullYear()}`
+  }
+  return `${start.getDate()} ${mon(start)} ${start.getFullYear()}–${end.getDate()} ${mon(end)} ${end.getFullYear()}`
+}
+
+export function daysLeftLabel(days: number) {
+  if (days <= 0) return 'Reinicia hoje'
+  return `Reinicia em ${days} ${days === 1 ? 'dia' : 'dias'}`
+}

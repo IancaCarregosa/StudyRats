@@ -1,7 +1,7 @@
 # 🐭 Study Rats
  
 PWA de estudos inspirado no GymRats: registre cada sessão com fotos, mantenha sua sequência e dispute o ranking com os amigos.
- 
+link: https://studyrats.iancacarregosa.workers.dev
 <p align="center">
   <img src="web/public/screenshots/mobile.png" alt="Tela inicial do Study Rats no celular" width="300">
 </p>

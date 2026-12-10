@@ -226,7 +226,7 @@ export default function RankingPage({ userId }: { userId: string }) {
             <div>
               <h2 className="text-xl font-bold">Quem está no ritmo</h2>
               <p className="text-xs text-muted-foreground">
-                Mais registros primeiro · horas como desempate
+                Ranking por horas estudadas · registros como desempate.
               </p>
             </div>
 
